@@ -435,7 +435,10 @@ const S = {
   hp: 8, maxHp: 8, hurtFlash: 0, downFade: 0, dying: null, boss: null,
 };
 let fps30 = Q.get('fps') !== '60';
-const toggleList = () => [['1', 'VERTEX SNAP', U.uSnap.value > 0.5], ['2', 'AFFINE TEXTURES', U.uAffine.value > 0.5], ['3', '15-BIT + DITHER', frame.quant], ['4', '320 X 240', frame.low], ['5', '30 FPS', fps30], ['6', 'CRT', frame.crt]];
+// invert the camera's up and down (mouse, arrow keys, a pad's right stick, a touch drag); kept in this browser between visits
+const pref = { get(k) { try { return localStorage.getItem('hollowmere.' + k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem('hollowmere.' + k, v); } catch (e) { /* private window: just this visit */ } } };
+let invertY = pref.get('invertY') === '1';
+const toggleList = () => [['1', 'VERTEX SNAP', U.uSnap.value > 0.5], ['2', 'AFFINE TEXTURES', U.uAffine.value > 0.5], ['3', '15-BIT + DITHER', frame.quant], ['4', '320 X 240', frame.low], ['5', '30 FPS', fps30], ['6', 'CRT', frame.crt], ['7', 'INVERT CAMERA Y', invertY]];
 function toast(msg) { S.toast = msg; S.toastT = 2.2; }
 
 // ---------- the night's small motions: crows round the keep, smoke from the chimneys ----------
@@ -787,7 +790,7 @@ const touch = new Touch({
   pause: () => { if (S.mode === 'play') togglePause(); },
   resume: () => { if (S.mode === 'paused') togglePause(); },
   page: () => { if (S.mode === 'paused') flipPage(); },
-  tap: () => { if (S.mode === 'play') usePress = true; },
+  tap: (x, y) => { if (S.mode === 'play') usePress = true; else menuTap(x, y); },
   layout: () => layout(),
 });
 function fullScreen() {
@@ -806,7 +809,19 @@ function toggle(n) {
   if (n === 4) { frame.setLow(!frame.low); toast(frame.low ? '320 X 240' : 'FULL RES'); }
   if (n === 5) { fps30 = !fps30; toast(fps30 ? '30 FPS' : '60 FPS'); }
   if (n === 6) { frame.crt = !frame.crt; toast('CRT ' + (frame.crt ? 'ON' : 'OFF')); }
+  if (n === 7) { invertY = !invertY; pref.set('invertY', invertY ? '1' : '0'); toast('INVERT CAMERA Y ' + (invertY ? 'ON' : 'OFF')); }
 }
+// the System page's switches can be clicked or tapped. Which row is under a point: the screen point into the HUD's
+// 320-wide picture, then into the pause page's centred 4:3 band (rows as hud.js draws them)
+function menuRow(x, y) {
+  if (S.mode !== 'paused' || S.page !== 1) return 0;
+  const r = canvas.getBoundingClientRect(), k = canvas.width / r.width, v = frame.view;
+  const hx = ((x - r.left) * k - v.x) / v.w * 320, hy = ((y - r.top) * k - (canvas.height - v.y - v.h)) / v.h * hud.H - Math.round((hud.H - 240) / 2);
+  if (hx < 12 || hx > 308) return 0;
+  const i = Math.floor((hy - 138) / 10);
+  return i >= 0 && i < S.toggles.length ? i + 1 : 0;
+}
+function menuTap(x, y) { const n = menuRow(x, y); if (n) { toggle(n); sfx.select(); } return n; }
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
   keys.add(e.code);
@@ -818,14 +833,14 @@ addEventListener('keydown', (e) => {
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyK') dashPress = true;
   if (e.code === 'KeyF' || e.code === 'KeyJ') attackPress = true;
   if (e.code === 'KeyM') { S.music = sfx.toggleMusic(); toast('MUSIC ' + (S.music ? 'ON' : 'OFF')); }
-  const d = /^Digit([1-6])$/.exec(e.code); if (d) toggle(Number(d[1]));
+  const d = /^Digit([1-7])$/.exec(e.code); if (d) toggle(Number(d[1]));
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('mousedown', (e) => {
   if (S.mode === 'title') { startGame(); return; }
-  if (S.mode === 'paused') { togglePause(); return; }
+  if (S.mode === 'paused') { if (!menuTap(e.clientX, e.clientY)) togglePause(); return; }     // a switch, or back to the game
   if (e.button === 0) attackPress = true;                // left click swings the sword
   dragging = e.button !== 0 || !document.pointerLockElement;
   if (!document.pointerLockElement && canvas.requestPointerLock) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) { /* drag instead */ } }
@@ -870,7 +885,8 @@ function readInput() {
   S.touch = touch.on; touch.sync(S); sfx.ambK = touch.on ? 0.45 : 1;          // the sea and wind, softer on a phone's speaker
   jumpPress = false; usePress = false; dashPress = false; attackPress = false;
   const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
-  const mouseX = mdx, mouseY = mdy; mdx = 0; mdy = 0;
+  const mouseX = mdx, mouseY = invertY ? -mdy : mdy; mdx = 0; mdy = 0;
+  if (invertY) camY = -camY;
   return { x, y, camX: Math.max(-1, Math.min(1, camX)), camY, jump, jumpHeld, use, dash, diveHeld, start, mouseX, mouseY, shoulder, attack };
 }
 

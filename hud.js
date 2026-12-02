@@ -296,9 +296,9 @@ export class Hud {
         this.put(what, 132, y + 1, { color: BONE });
       });
       this.panel(10, 132, 300, 80, { alpha: 0.82 });
-      this.tab(16, 132, 'PS1 Parts');
-      s.toggles.forEach(([k, name, on], i) => {
-        const y = 140 + i * 11;
+      this.tab(16, 132, 'Settings');
+      s.toggles.forEach(([k, name, on], i) => {                // (main.js's menuRow() finds a click or tap on these rows)
+        const y = 140 + i * 10;
         this.put(k, 22, y, { color: GOLD }); this.put(name, 40, y, { color: BONE });
         this.put(on ? 'ON' : 'OFF', 280, y, { color: on ? '#7aff9a' : '#ff6a6a', right: true });
       });

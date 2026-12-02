@@ -307,7 +307,7 @@ export class Touch {
     if (cancel) return;
     // the title starts on a release (a release counts as a gesture for sound on phones; a press doesn't)
     if (this.mode === 'title') { this.h.start?.(); return; }
-    if (P.kind === 'cam' && performance.now() - P.t0 < 260 && Math.hypot(P.x - P.x0, P.y - P.y0) < 12) this.h.tap?.();
+    if (P.kind === 'cam' && performance.now() - P.t0 < 260 && Math.hypot(P.x - P.x0, P.y - P.y0) < 12) this.h.tap?.(P.x, P.y);
   }
   // the stick under the thumb: the knob as far as the rim, the base dragged along past it
   place(P) {
